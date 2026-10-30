@@ -93,3 +93,6 @@ exports declare which module they belong to in this document.
 ## Consumer Rule
 
 External apps consume this surface as a package dependency. App behavior, routes, crawler instances, deploy profiles, publishing workflows, generated data, and compatibility SQL remain app-owned.
+
+- `@querygraph/verdun/scripts/public/traffic-defense`: `readRateLimitRule` builds reviewable fixed-window GET route rules with explicit prefixes, thresholds, counting keys, and mitigation actions. Defaults to log-only evaluation. Apps own thresholds, provider feature checks, existing-rule reconciliation, and publication. Never supplies a blanket root match, credentials, or network deny lists.
+- `@querygraph/verdun/traffic/public-read-cache`: bounded per-process public reads with coalescing, freshness, bounded stale-on-transient-error fallback, and retry cooldown. Never use for private or account-dependent results. Callers provide isolated canonical keys and classify retryable failures. Capacity rejection is `PublicReadCapacityError`; apps map it to a temporary-unavailable response. This supplements distributed limits and CDN caching.

@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "declaration": true,
@@ -11,7 +15,9 @@
     "rootDir": ".",
     "strict": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "api/core/**/*.ts",
@@ -23,6 +29,7 @@
     "src/domains/**/*.ts",
     "frontend/photo-upload.ts",
     "src/core/photo-upload.ts",
-    "src/media/**/*.ts"
+    "src/media/**/*.ts",
+    "src/traffic/**/*.ts"
   ]
 }

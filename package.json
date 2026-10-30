@@ -96,6 +96,11 @@
     "./media/photo": {
       "types": "./lib/src/media/photo.d.ts",
       "default": "./lib/src/media/photo.js"
+    },
+    "./scripts/public/traffic-defense": "./scripts/public/traffic-defense.mjs",
+    "./traffic/public-read-cache": {
+      "types": "./lib/src/traffic/public-read-cache.d.ts",
+      "default": "./lib/src/traffic/public-read-cache.js"
     }
   },
   "files": [
