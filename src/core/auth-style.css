@@ -167,6 +167,17 @@
   gap: 12px;
 }
 
+.verdun-auth__status {
+  margin: 0;
+  color: var(--verdun-auth-muted);
+}
+
+.verdun-auth__status:empty,
+.verdun-auth__status + .verdun-auth__error:empty {
+  display: none;
+}
+
+.verdun-auth__provider,
 .verdun-auth__google {
   display: flex;
   min-height: 44px;

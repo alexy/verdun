@@ -40,3 +40,5 @@ export async function updateVerdunWorkspaceMemberRole(sql: VerdunAccountSql, wor
 export async function removeVerdunWorkspaceMember(sql: VerdunAccountSql, workspaceId: string, accountId: string): Promise<boolean> {
   const rows = await sql.query(`delete from verdun_workspace_member where workspace_id=$1 and account_id=$2 returning account_id`, [workspaceId, accountId]) as Array<{ account_id: string }>; return Boolean(rows[0])
 }
+
+export { createVerdunWorkspaceCodeStore, type VerdunWorkspaceCodeSchema } from './workspace-codes.js'

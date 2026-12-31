@@ -76,6 +76,11 @@ const expectedExports = {
   './scripts/public/deploy-workbench-database': './scripts/public/deploy-workbench-database.mjs',
   './scripts/public/deploy-profile-contract': './scripts/public/deploy-profile-contract.mjs',
   './scripts/public/test-loader': './scripts/public/test-loader.mjs',
+  './scripts/public/traffic-defense': './scripts/public/traffic-defense.mjs',
+  './traffic/public-read-cache': {
+    types: './lib/src/traffic/public-read-cache.d.ts',
+    default: './lib/src/traffic/public-read-cache.js',
+  },
   './scripts/public/workbench-apply-sql': './scripts/public/workbench-apply-sql.mjs',
   './scripts/public/workbench-api-modules': './scripts/public/workbench-api-modules.mjs',
   './email': {

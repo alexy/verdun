@@ -4,6 +4,13 @@ Entries are keyed by package version from `0.1.1` onward; the dated entries unde
 
 ## Unreleased
 
+## 0.9.0 (2026-12-30)
+
+- Added a framework-neutral provider sign-in panel with retry, cancellation and duplicate submission handling.
+- Added a workspace store for single-use invitations and scoped member grants in application-owned tables. Existing email-based workspaces remain independent.
+- Added interactive account transactions for atomic plan transitions and application writes. Plan operations accept a parameterized query interface.
+- Included public traffic rule builders and a bounded cache for anonymous reads in the package contract.
+
 ## 0.8.0 (2026-10-02)
 
 - Added a dependency-free photo picker with shared file/paste/drop interaction, preview, replacement, removal, descriptions, stable file inputs, and guarded asynchronous selection. Browser drafts are oriented, stripped of metadata, and bounded to 1 MiB/2048 pixels for app-owned local persistence.

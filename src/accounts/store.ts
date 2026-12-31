@@ -16,7 +16,38 @@ export type VerdunAccountRequest = {
   headers?: Record<string, string | string[] | undefined>
 }
 
-export type VerdunAccountSql = ReturnType<typeof neon>
+export type VerdunAccountSql = ReturnType<typeof neon<false, false>>
+
+/** Parameterized queries shared by the HTTP driver and interactive transactions. */
+export type VerdunQuery = {
+  query(text: string, params?: unknown[]): Promise<Record<string, unknown>[]>
+}
+
+/** Run dependent reads, plan transitions and application writes on one connection. */
+export async function withVerdunAccountTransaction<T>(
+  env: Record<string, string | undefined>,
+  run: (sql: VerdunQuery) => Promise<T>,
+): Promise<T> {
+  const connectionString = verdunAccountDatabaseUrl(env)
+  if (!connectionString) throw new Error('database_not_configured')
+  const { Client } = await import('@neondatabase/serverless')
+  const client = new Client({ connectionString })
+  await client.connect()
+  try {
+    await client.query('begin')
+    const result = await run({
+      query: async (text, params) => (await client.query(text, params)).rows,
+    })
+    await client.query('commit')
+    return result
+  } catch (error) {
+    await client.query('rollback')
+    throw error
+  } finally {
+    await client.end()
+  }
+}
+
 
 export type VerdunAccountContext = {
   account: VerdunAccount

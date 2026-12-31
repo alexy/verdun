@@ -89,6 +89,30 @@ import type { LocalWorkbenchAdapterRegistration } from '@querygraph/verdun/api/p
 
 App route handlers should use app-local wrappers around `@querygraph/verdun/api/public/http` rather than importing Verdun `api/core/*`.
 
+## Provider-only sign-in
+
+Use `mountVerdunProviderAuth` when one identity provider handles both new and returning users. This flow needs no email routes or password controls. The app supplies the provider SDK and exchanges its credential for a verified session on the app server.
+
+```ts
+import '@querygraph/verdun/frontend/auth-style.css'
+import { mountVerdunProviderAuth } from '@querygraph/verdun/frontend/auth-ui'
+
+const auth = mountVerdunProviderAuth(document.querySelector('#auth')!, {
+  continuation: 'to continue',
+  note: 'Use your organization account.',
+  adapters: {
+    mountProvider(host, { signal, onCredential, onError }) {
+      return appProvider.mount(host, { signal, onCredential, onError })
+    },
+    authenticate: (credential: string, signal) => appAuth.exchange(credential, signal),
+  },
+  onAuthenticated: session => enterApp(session),
+  errorMessage: error => appErrorMessage(error),
+})
+```
+
+Call `onCredential` from the provider callback and `onError` for provider failures. A mount can return a cleanup function, `false` for an unavailable provider, or a promise of either. Supply `providerHint` if the control needs an explanation. Return a browser-safe message from `errorMessage`. The controller suppresses repeated callbacks while a credential is being verified and offers a fresh mount on retry. Call `auth.destroy()` before discarding the host or closing its dialog. This aborts the current signal and ignores late results.
+
 ## Accounts and email authentication
 
 Verdun owns the generic `Sign up` / `Log in` intent labels, method switching, DOM behavior, and shared scoped styles, together with the provider-neutral account, linked-identity, challenge, rate-limit, and session primitives. The external app owns where authentication is mounted, product continuation text and notes, API route shapes and adapters, the canonical completion URL, provider verification, error mapping, post-authentication behavior, and product-specific authorization.
@@ -169,6 +193,22 @@ in app configuration rather than deriving it from a tenant or inbound `Host`
 header. See `A-SENDMAIL.md` for DNS, Sendmail, DKIM, inbound reply, and deployed
 verification instructions. Resend remains supported with
 `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM`.
+
+## Code-based workspaces
+
+Use `createVerdunWorkspaceCodeStore` from `@querygraph/verdun/accounts/workspaces` when each resource has an owner, an optional primary member, and independently granted access for others. This mode requires an explicit code even for an email-bound invitation. Keep the existing email-based `resolveVerdunWorkspace` flow separate. It can automatically accept invitations for its own tables.
+
+Provide trusted table and column names in `VerdunWorkspaceCodeSchema`. An existing resource can serve as the workspace. This store uses only the configured tables.
+
+| Configuration | Required columns |
+| --- | --- |
+| `workspaces` | `id`, the account columns named by `ownerKey` and `primaryKey`, and `updated_at` |
+| `invitations` | `id`, the foreign key named by `workspaceKey`, optional `email`, `preset`, JSONB `permissions`, unique `token_hash`, nullable `expires_at`, `accepted_at`, `revoked_at`, and `created_at` |
+| `members` | The same `workspaceKey`, `account_id`, `role`, `invited_email`, and application-defined boolean grant columns. The workspace key and account ID must form a unique pair. |
+
+Authorize issuance and changes against the exact workspace in the app. Call `issue(sql, { workspaceId, email, preset, permissions, expiresAt })` and share the returned token privately. Only its digest is stored. A preset matching `primaryRole` can bind the primary member once. All other presets grant `memberRole`. Call `accept(sql, token, verifiedAccount, grantMapper)` after explicit confirmation. The mapper converts stored permissions into a fixed set of app-defined boolean columns. Never pass request keys as column names. The store checks expiry, revocation and email binding and commits code consumption and membership together. Treat returned rows as internal data and project only authorized fields into responses.
+
+Use `revokeInvitation(sql, workspaceId, invitationId)` for an unclaimed code. Use `member(sql, workspaceId, accountId)` and `updateMember(sql, workspaceId, existingMember, grantColumns)` for a joined account. Apps decide which grants allow access and how to revoke them. The primary account binding is separate from those grants.
 
 ## Plans and subscriptions
 

@@ -9,7 +9,33 @@ export type VerdunAuthChallengeReceipt = {
   challengeId: string
 }
 
-export type VerdunAuthGoogleMountResult = boolean | void | (() => void)
+export type VerdunProviderMountResult = boolean | void | (() => void)
+export type VerdunAuthGoogleMountResult = VerdunProviderMountResult
+
+export type VerdunProviderMountContext<Credential> = {
+  signal: AbortSignal
+  onCredential: (credential: Credential) => Promise<void>
+  onError: (error: unknown) => void
+}
+
+export type VerdunProviderAuthOptions<Credential, Account> = {
+  continuation?: string
+  note?: string
+  providerHint?: string
+  adapters: {
+    mountProvider: (
+      host: HTMLElement,
+      context: VerdunProviderMountContext<Credential>,
+    ) => VerdunProviderMountResult | Promise<VerdunProviderMountResult>
+    authenticate: (credential: Credential, signal: AbortSignal) => Promise<Account>
+  }
+  onAuthenticated: (account: Account) => void | Promise<void>
+  errorMessage?: (error: unknown) => string
+}
+
+export type VerdunProviderAuthController = {
+  destroy: () => void
+}
 
 export type VerdunAuthGoogleMountContext<Account> = {
   intent: VerdunAuthIntent
@@ -63,6 +89,11 @@ export type VerdunAuthController = {
 }
 
 export const verdunAuthCopy = {
+  signIn: 'Sign in',
+  loadingProvider: 'Loading sign-in…',
+  signingIn: 'Signing in…',
+  signedIn: 'Signed in.',
+  retry: 'Try again',
   signUp: 'Sign up',
   logIn: 'Log in',
   email: 'Email',
@@ -100,6 +131,113 @@ type MutableAuthState = {
 }
 
 let nextAuthId = 0
+
+/**
+ * One provider handles both new and returning users. The app supplies its
+ * provider control and credential exchange. Only verified results reach the
+ * completion callback. Each retry gets a fresh host and abort signal.
+ */
+export function mountVerdunProviderAuth<Credential, Account>(
+  host: HTMLElement,
+  options: VerdunProviderAuthOptions<Credential, Account>,
+): VerdunProviderAuthController {
+  const id = `verdun-auth-${++nextAuthId}`
+  const heading = [verdunAuthCopy.signIn, options.continuation?.trim()].filter(Boolean).join(' ')
+  let destroyed = false
+  let dispose: () => void
+
+  host.classList.add('verdun-auth-host')
+  void mount()
+  return {
+    destroy() {
+      if (destroyed) return
+      destroyed = true
+      dispose()
+      host.classList.remove('verdun-auth-host')
+      host.replaceChildren()
+    },
+  }
+
+  async function mount(): Promise<void> {
+    if (destroyed) return
+    const controller = new AbortController()
+    const { signal } = controller
+    let cleanup: (() => void) | undefined
+    let submitting = false
+    dispose = () => {
+      if (signal.aborted) return
+      controller.abort()
+      try {
+        cleanup?.()
+      } catch {
+        // A third-party teardown must not prevent retry or host removal.
+      }
+    }
+    host.innerHTML = `
+      <section class="verdun-auth verdun-auth__panel" aria-labelledby="${id}-heading">
+        <h2 id="${id}-heading" class="verdun-auth__heading" tabindex="-1">${escapeHtml(heading)}</h2>
+        ${options.note?.trim() ? `<p class="verdun-auth__note">${escapeHtml(options.note.trim())}</p>` : ''}
+        <div class="verdun-auth__provider" data-verdun-auth-provider></div>
+        ${options.providerHint?.trim() ? `<p class="verdun-auth__provider-hint">${escapeHtml(options.providerHint.trim())}</p>` : ''}
+        <p class="verdun-auth__status" role="status">${verdunAuthCopy.loadingProvider}</p>
+        <p class="verdun-auth__error" role="alert"></p>
+        <button class="verdun-auth__submit" type="button" hidden>${verdunAuthCopy.retry}</button>
+      </section>`
+    const provider = host.querySelector<HTMLElement>('[data-verdun-auth-provider]')!
+    const status = host.querySelector<HTMLElement>('[role="status"]')!
+    const alert = host.querySelector<HTMLElement>('[role="alert"]')!
+    const retry = host.querySelector<HTMLButtonElement>('button')!
+    const title = host.querySelector<HTMLElement>('.verdun-auth__heading')!
+    title.focus()
+
+    function fail(error: unknown) {
+      if (signal.aborted) return
+      dispose()
+      provider.remove()
+      host.querySelector('.verdun-auth__provider-hint')?.remove()
+      status.textContent = ''
+      alert.textContent = messageFor(error, options.errorMessage)
+      retry.hidden = false
+      retry.addEventListener('click', mount, { once: true })
+      retry.focus()
+    }
+
+    async function onCredential(credential: Credential) {
+      if (signal.aborted || submitting) return
+      submitting = true
+      provider.remove()
+      host.querySelector('.verdun-auth__provider-hint')?.remove()
+      status.textContent = verdunAuthCopy.signingIn
+      title.focus()
+      try {
+        const account = await options.adapters.authenticate(credential, signal)
+        if (signal.aborted) return
+        await options.onAuthenticated(account)
+        if (signal.aborted) return
+        status.textContent = verdunAuthCopy.signedIn
+        dispose()
+      } catch (error) {
+        fail(error)
+      }
+    }
+
+    try {
+      const mounted = await options.adapters.mountProvider(provider, {
+        signal, onCredential, onError: (error) => { if (!submitting) fail(error) },
+      })
+      if (signal.aborted) {
+        if (typeof mounted === 'function') mounted()
+        return
+      }
+      if (typeof mounted === 'function') cleanup = mounted
+      if (submitting) return
+      if (mounted === false) fail(new Error('provider_unavailable'))
+      else status.textContent = ''
+    } catch (error) {
+      if (!submitting) fail(error)
+    }
+  }
+}
 
 /**
  * Mount Verdun's generic account-intent flow into an app-owned host.

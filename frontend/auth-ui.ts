@@ -1,5 +1,10 @@
 export {
   mountVerdunAuth,
+  mountVerdunProviderAuth,
+  type VerdunProviderAuthController,
+  type VerdunProviderAuthOptions,
+  type VerdunProviderMountContext,
+  type VerdunProviderMountResult,
   verdunAuthCopy,
   verdunAuthIntents,
   type VerdunAuthAdapters,

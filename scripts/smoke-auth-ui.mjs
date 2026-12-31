@@ -181,6 +181,83 @@ try {
   await expectText(page, '.verdun-auth__provider-hint', 'Continue with Google signs you up if you’re new and logs you in if you already have an account.')
   await expectText(page, '[data-verdun-auth-google]', 'Continue with Google')
   await page.evaluate(() => window.authController.destroy())
+
+  await page.evaluate(() => {
+    window.authCalls = []
+    window.providers = []
+    window.authController = window.authUi.mountVerdunProviderAuth(document.querySelector('#auth'), {
+      continuation: 'to <em>continue</em>',
+      note: 'Use your organization account.',
+      providerHint: 'New members can join with this provider.',
+      adapters: {
+        mountProvider(host, context) {
+          window.providers.push(context)
+          if (window.providers.length === 1) return false
+          host.innerHTML = '<button type="button">Continue with Example</button>'
+          host.querySelector('button').onclick = () => context.onCredential('test-input')
+          return () => window.authCalls.push({ action: 'cleanup' })
+        },
+        authenticate(input, signal) {
+          window.authCalls.push({ action: 'verify', input })
+          return new Promise((resolve, reject) => { window.authPending.verify = { resolve, reject, signal } })
+        },
+      },
+      onAuthenticated(account) {
+        window.authCalls.push({ action: 'authenticated', account })
+      },
+      errorMessage: error => error.message === 'provider_unavailable'
+        ? 'Sign-in is unavailable.'
+        : 'Check the <strong>account</strong>.',
+    })
+  })
+  const retry = page.getByRole('button', { name: 'Try again' })
+  const provider = page.getByRole('button', { name: 'Continue with Example' })
+  await expectText(page, '.verdun-auth__heading', 'Sign in to <em>continue</em>')
+  await assertCount(page, '#auth em, #auth form, #auth input, #auth [role=tab], .verdun-auth__divider', 0, 'provider-only controls')
+  await expectText(page, '#auth [role=alert]', 'Sign-in is unavailable.')
+  await retry.click()
+  await expectText(page, '.verdun-auth__provider-hint', 'New members can join with this provider.')
+  await page.evaluate(() => window.providers[0].onError(new Error('late failure')))
+  await provider.click()
+  await expectText(page, '#auth [role=status]', 'Signing in…')
+  await page.evaluate(() => window.providers[1].onCredential('duplicate'))
+  await assertCallCount(page, 'verify', 1, 'only the first credential should be verified while pending')
+  await page.evaluate(() => window.authPending.verify.reject(new Error('internal failure')))
+  await expectText(page, '#auth [role=alert]', 'Check the <strong>account</strong>.')
+  await assertCount(page, '#auth strong', 0, 'provider error copy must be escaped')
+  await assertCallCount(page, 'cleanup', 1, 'failed provider cleanup')
+  await retry.click()
+  await page.evaluate(() => window.providers[1].onCredential('stale'))
+  await provider.click()
+  await assertCallCount(page, 'verify', 2, 'only the current mount can submit credentials')
+  await page.evaluate(() => window.authPending.verify.resolve({ id: 'verified' }))
+  await expectText(page, '#auth [role=status]', 'Signed in.')
+  await assertCallCount(page, 'authenticated', 1, 'provider completion must run once')
+  await page.evaluate(() => { window.authController.destroy(); window.authController.destroy() })
+  await assertCallCount(page, 'cleanup', 2, 'provider cleanup must run once per successful mount')
+  await assertCount(page, '#auth > *', 0, 'provider destroy clears the host')
+
+  await page.evaluate(() => {
+    window.authController = window.authUi.mountVerdunProviderAuth(document.querySelector('#auth'), {
+      adapters: {
+        mountProvider(host, context) {
+          void context.onCredential('late')
+          return new Promise(resolve => { window.authPending.mount = resolve })
+        },
+        authenticate(input, signal) {
+          return new Promise(resolve => { window.authPending.verify = { resolve, signal } })
+        },
+      },
+      onAuthenticated() { window.authCalls.push({ action: 'authenticated' }) },
+    })
+    window.authController.destroy()
+    if (!window.authPending.verify.signal.aborted) throw new Error('destroy must cancel verification')
+    window.authPending.mount(() => window.authCalls.push({ action: 'cleanup' }))
+    window.authPending.verify.resolve({ id: 'too-late' })
+  })
+  await assertCallCount(page, 'cleanup', 3, 'late mount also gets cleaned up')
+  await assertCallCount(page, 'authenticated', 1, 'a destroyed controller must ignore late results')
+  await assertCount(page, '#auth > *', 0, 'late completion must not restore the dialog')
   console.log('auth UI smoke passed')
 } finally {
   await browser.close()

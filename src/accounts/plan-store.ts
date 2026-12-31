@@ -1,4 +1,4 @@
-import type { VerdunAccountSql } from './store.js'
+import type { VerdunAccountSql, VerdunQuery } from './store.js'
 import {
   isVerdunPlanTransitionDeliveryState,
   isVerdunSubscriptionStatus,
@@ -242,7 +242,7 @@ const defaultEntitledStatuses = ['active', 'trialing'] as const satisfies readon
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function upsertVerdunApplication(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   input: UpsertVerdunApplicationInput,
 ): Promise<VerdunApplication> {
   const applicationKey = normalizeVerdunPlanIdentifier(input.applicationKey, 'applicationKey')
@@ -261,7 +261,7 @@ export async function upsertVerdunApplication(
 }
 
 export async function upsertVerdunPlanFamily(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   input: UpsertVerdunPlanFamilyInput,
 ): Promise<VerdunPlanFamily> {
   const applicationKey = normalizeVerdunPlanIdentifier(input.applicationKey, 'applicationKey')
@@ -283,7 +283,7 @@ export async function upsertVerdunPlanFamily(
 }
 
 export async function upsertVerdunPlan(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   input: UpsertVerdunPlanInput,
 ): Promise<VerdunPlan> {
   const applicationKey = normalizeVerdunPlanIdentifier(input.applicationKey, 'applicationKey')
@@ -340,7 +340,7 @@ export async function upsertVerdunPlan(
 }
 
 export async function upsertVerdunPlanPrice(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   input: UpsertVerdunPlanPriceInput,
 ): Promise<VerdunPlanPrice> {
   const applicationKey = normalizeVerdunPlanIdentifier(input.applicationKey, 'applicationKey')
@@ -390,7 +390,7 @@ export async function upsertVerdunPlanPrice(
 }
 
 export async function upsertVerdunBillingCustomer(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   input: UpsertVerdunBillingCustomerInput,
 ): Promise<VerdunBillingCustomer> {
   const applicationKey = normalizeVerdunPlanIdentifier(input.applicationKey, 'applicationKey')
@@ -413,7 +413,7 @@ export async function upsertVerdunBillingCustomer(
 }
 
 export async function verdunBillingCustomerByProviderId(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   input: Pick<UpsertVerdunBillingCustomerInput, 'applicationKey' | 'provider' | 'providerCustomerId'>,
 ): Promise<VerdunBillingCustomer | null> {
   const applicationKey = normalizeVerdunPlanIdentifier(input.applicationKey, 'applicationKey')
@@ -429,7 +429,7 @@ export async function verdunBillingCustomerByProviderId(
 }
 
 export async function assignVerdunManualPlan(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   input: AssignVerdunManualPlanInput,
 ): Promise<VerdunPlanAssignmentResult> {
   const applicationKey = normalizeVerdunPlanIdentifier(input.applicationKey, 'applicationKey')
@@ -574,7 +574,7 @@ export async function assignVerdunManualPlan(
 }
 
 export async function upsertVerdunProviderSubscription(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   input: UpsertVerdunProviderSubscriptionInput,
 ): Promise<VerdunProviderSubscriptionResult> {
   const applicationKey = normalizeVerdunPlanIdentifier(input.applicationKey, 'applicationKey')
@@ -831,7 +831,7 @@ export async function upsertVerdunProviderSubscription(
 }
 
 export async function resolveVerdunAccountPlan(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   input: ResolveVerdunAccountPlanInput,
 ): Promise<VerdunResolvedPlan> {
   const applicationKey = normalizeVerdunPlanIdentifier(input.applicationKey, 'applicationKey')
@@ -902,7 +902,7 @@ export async function resolveVerdunAccountPlan(
 }
 
 export async function verdunPlanTransition(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   transitionId: string,
 ): Promise<VerdunPlanTransition | null> {
   const id = normalizeAccountId(transitionId, 'transitionId')
@@ -914,7 +914,7 @@ export async function verdunPlanTransition(
 }
 
 export async function listVerdunPlanTransitions(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   input: ListVerdunPlanTransitionsInput,
 ): Promise<VerdunPlanTransition[]> {
   const applicationKey = normalizeVerdunPlanIdentifier(input.applicationKey, 'applicationKey')
@@ -933,7 +933,7 @@ export async function listVerdunPlanTransitions(
 }
 
 export async function claimVerdunPlanTransitionConfirmation(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   transitionId: string,
   options: { retryFailed?: boolean } = {},
 ): Promise<VerdunPlanTransitionConfirmation | null> {
@@ -990,7 +990,7 @@ export async function claimVerdunPlanTransitionConfirmation(
 }
 
 export async function markVerdunPlanTransitionConfirmation(
-  sql: VerdunPlanSql,
+  sql: VerdunQuery,
   transitionId: string,
   state: Extract<VerdunPlanTransitionDeliveryState, 'sent' | 'suppressed' | 'failed'>,
   error?: string | null,
